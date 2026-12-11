@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Jonli efir</title>
+<title>GTA Avtomoyka</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root{
     --bg:#0b0f17; --card:#131a26; --card2:#18212f; --line:#243044;
     --text:#eef2f8; --muted:#8a97ab; --accent:#2ea6ff; --live:#ff3b4e;
+    --busy:#3ddc84; --free:#ffd23f; --off:#8a97ab;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--text);
@@ -26,6 +27,7 @@
     padding:11px 6px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;transition:.15s}
   .seg button .ic{font-size:18px}
   .seg button.on{background:var(--card2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+  .seg.main button{flex-direction:row;justify-content:center;font-size:14px;padding:12px 6px}
   .stage{position:relative;aspect-ratio:16/9;width:100%;border-radius:18px;overflow:hidden;background:#05080d;
     border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.45)}
   .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -33,7 +35,7 @@
     text-align:center;padding:18px;background:linear-gradient(160deg,#122238,#0a1019)}
   .poster .big{font-size:40px}
   .poster p{margin:0;color:var(--muted);font-size:13px;max-width:30ch;line-height:1.4}
-  .badge{position:absolute;top:10px;left:10px;z-index:2;display:flex;align-items:center;gap:6px;
+  .badge{position:absolute;top:10px;left:10px;z-index:5;display:flex;align-items:center;gap:6px;
     font-weight:700;font-size:11px;line-height:1;letter-spacing:.06em;padding:6px 9px;border-radius:999px;
     background:rgba(0,0,0,.55);backdrop-filter:blur(6px);color:#fff}
   .dot{width:8px;height:8px;border-radius:50%;background:var(--live);animation:p 1.4s infinite}
@@ -49,22 +51,107 @@
   .row .btn{flex:1;text-align:center}
   .btn.ghost{background:var(--card2);box-shadow:inset 0 0 0 1px var(--line);color:var(--text)}
   footer{text-align:center;color:var(--muted);font-size:11px;margin-top:18px}
+
+  /* ====== Moyka paneli ====== */
+  .cam{position:relative;width:100%;border-radius:18px;overflow:hidden;background:#05080d;
+    border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.45);margin-bottom:12px}
+  .cam img{display:block;width:100%;height:auto;min-height:120px;object-fit:cover}
+  .cam .ov{position:absolute;inset:0;pointer-events:none}
+  .clock{position:absolute;right:8px;bottom:8px;z-index:5;display:flex;align-items:center;gap:6px;
+    font:700 11px/1 ui-monospace,Menlo,monospace;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff}
+  .roi{position:absolute;border:2.5px solid var(--c);border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.35),inset 0 0 18px rgba(0,0,0,.15)}
+  .roi.busy{--c:var(--busy)} .roi.free{--c:var(--free)} .roi.off{--c:var(--off)}
+  .tag{position:absolute;left:-2.5px;bottom:100%;margin-bottom:4px;background:var(--c);color:#0b0f17;
+    padding:4px 8px 5px;border-radius:6px;line-height:1.05;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+  .tag small{display:block;font-size:9px;font-weight:800;letter-spacing:.06em;opacity:.8}
+  .tag b{display:block;font-size:13px;font-weight:900;letter-spacing:.02em}
+  .roi.top .tag{bottom:auto;top:4px;left:4px;margin:0}
+  .timer{position:absolute;left:4px;bottom:4px;font:800 12px/1 ui-monospace,Menlo,monospace;color:#fff;
+    background:rgba(0,0,0,.72);padding:4px 6px;border-radius:5px}
+  .veh{position:absolute;border:1.5px solid rgba(46,166,255,.95);border-radius:4px}
+  .veh span{position:absolute;left:3px;top:3px;background:rgba(46,166,255,.95);color:#fff;
+    font:800 10px/1 -apple-system,Segoe UI,Roboto,sans-serif;padding:4px 5px;border-radius:4px;white-space:nowrap}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center}
+  .card .v{font-size:24px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+  .card .v small{font-size:13px;font-weight:700;color:var(--muted)}
+  .card .l{margin-top:6px;font-size:10px;font-weight:700;letter-spacing:.05em;color:var(--muted);text-transform:uppercase}
+  .card.ok .v{color:var(--busy)}
+  .plate-card{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);
+    border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+  .plate-card .t small{display:block;font-size:10px;font-weight:700;letter-spacing:.05em;color:var(--muted)}
+  .plate-card .t b{font-size:14px;color:var(--busy)}
+  .plate{display:flex;align-items:stretch;background:#fff;color:#111;border:2px solid #111;border-radius:6px;
+    font:800 19px/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.02em;overflow:hidden}
+  .plate .rg{padding:6px 7px;border-right:2px solid #111}
+  .plate .nm{padding:6px 8px}
+  .plate .uz{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 5px;gap:2px}
+  .plate .flag{width:18px;height:11px;border-radius:1px;
+    background:linear-gradient(#0099b5 0 33%,#ce1126 33% 36%,#fff 36% 64%,#ce1126 64% 67%,#1eb53a 67%)}
+  .plate .uz i{font:800 7px/1 Arial,sans-serif;font-style:normal;color:#0099b5}
+  .list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .list h3{margin:0;padding:12px 14px;font-size:14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+  .list h3 span{color:var(--muted);font-weight:600}
+  .it{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .it:last-child{border-bottom:0}
+  .it .n{font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+  .it .m b{font-size:14px;letter-spacing:.02em}
+  .it .m div{font-size:12px;color:var(--muted);margin-top:2px}
+  .it .p{text-align:right;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
+  .it .p div{font-size:11px;color:var(--muted);font-weight:600;margin-top:2px}
+  .empty{padding:18px 14px;color:var(--muted);font-size:13px;text-align:center}
+  .warn{display:none;margin-bottom:10px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.4;
+    background:rgba(255,59,78,.12);border:1px solid rgba(255,59,78,.35);color:#ffb3bb}
+  .warn.show{display:block}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="logo">📺</div>
+    <div class="logo" id="logo">📺</div>
     <div>
-      <h1>Jonli efir</h1>
+      <h1 id="title">Jonli efir</h1>
       <div class="sub">GTA Avtomoyka · Namangan</div>
     </div>
   </header>
 
-  <div class="seg" id="tabs"></div>
-  <div class="stage" id="stage"></div>
-  <div class="info" id="info"></div>
-  <footer>Efir kechikishi bir necha soniya bo'lishi mumkin</footer>
+  <div class="seg main" id="mainTabs" style="display:none">
+    <button data-v="panel"><span>🎛</span> Moyka nazorati</button>
+    <button data-v="efir"><span>📺</span> Jonli efir</button>
+  </div>
+
+  <!-- ====== Moyka paneli ====== -->
+  <section id="panelView" style="display:none">
+    <div class="warn" id="warn"></div>
+    <div id="cams"></div>
+    <div class="cards">
+      <div class="card"><div class="v" id="cToday">–</div><div class="l">Bugun mashina</div></div>
+      <div class="card ok"><div class="v" id="cFree">–</div><div class="l">Bo'sh boks</div></div>
+      <div class="card"><div class="v" id="cMoney">–</div><div class="l" id="cMoneyL">Tushum, so'm</div></div>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="v" id="cAvg">–</div><div class="l">O'rtacha yuvish</div></div>
+      <div class="card"><div class="v" id="cCar">–</div><div class="l">🚗 Yengil</div></div>
+      <div class="card"><div class="v" id="cJeep">–</div><div class="l">🚙 Jeep</div></div>
+    </div>
+    <div class="plate-card" id="plateCard" style="display:none">
+      <div class="t"><small>DAVLAT RAQAMI</small><b>ANIQLANDI ✓</b></div>
+      <div id="plateBox"></div>
+    </div>
+    <div class="list">
+      <h3>Bugungi mashinalar <span id="listCount"></span></h3>
+      <div id="list"><div class="empty">Yuklanmoqda…</div></div>
+    </div>
+    <footer id="pfoot">Ma'lumot har 2 soniyada yangilanadi</footer>
+  </section>
+
+  <!-- ====== Jonli efir (avvalgidek) ====== -->
+  <section id="efirView">
+    <div class="seg" id="tabs"></div>
+    <div class="stage" id="stage"></div>
+    <div class="info" id="info"></div>
+    <footer>Efir kechikishi bir necha soniya bo'lishi mumkin</footer>
+  </section>
 </div>
 
 <script>
@@ -91,16 +178,18 @@ if (tg) { tg.ready(); tg.expand(); try{ tg.setHeaderColor("#0b0f17"); tg.setBack
 function openExternal(url){
   if (tg && tg.openLink) tg.openLink(url); else window.open(url, "_blank");
 }
+
+/* ---------------------------------------------------------------- Jonli efir */
 let current = "yt";
 const embedded = {};
 try { const s = sessionStorage.getItem("src"); if (s) current = s; } catch(e){}
 
-function render(){
+function renderEfir(){
   const src = SOURCES.find(s => s.id === current) || SOURCES[0];
   document.getElementById("tabs").innerHTML = SOURCES.map(s =>
     `<button class="${s.id===src.id?'on':''}" data-id="${s.id}"><span class="ic">${s.icon}</span>${s.name}</button>`).join("");
   document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
-    current = b.dataset.id; try{ sessionStorage.setItem("src", current); }catch(e){} render();
+    current = b.dataset.id; try{ sessionStorage.setItem("src", current); }catch(e){} renderEfir();
   });
 
   const stage = document.getElementById("stage");
@@ -120,7 +209,7 @@ function render(){
         <p>Sahifa ichida ochishga urinib ko'rish yoki brauzerda ochish mumkin.</p>
         <div class="row" style="margin:0"><button class="btn" id="inl">Sahifa ichida</button>
         <button class="btn ghost" id="go">Brauzerda ↗</button></div></div>`;
-      document.getElementById("inl").onclick = () => { embedded[src.id] = true; render(); };
+      document.getElementById("inl").onclick = () => { embedded[src.id] = true; renderEfir(); };
       document.getElementById("go").onclick = () => openExternal(src.url);
     }
   }
@@ -130,7 +219,191 @@ function render(){
      <div class="row"><button class="btn ghost" id="ext">Brauzerda ochish ↗</button></div>`;
   document.getElementById("ext").onclick = () => openExternal(src.url);
 }
-render();
+
+/* ---------------------------------------------------------------- Moyka paneli
+   Bot Mini App tugmasini "?api=https://....trycloudflare.com" bilan ochadi.
+   Ma'lumot avtomoykadagi kompyuterdan keladi; har so'rov Telegram imzosi
+   (initData) bilan yuboriladi — kompyuter faqat ruxsat berilganlarga javob beradi. */
+const params = new URLSearchParams(location.search);
+const API = (params.get("api") || "").replace(/\/+$/, "");
+const HAS_API = /^https:\/\//.test(API);
+const INIT = (tg && tg.initData) || "";
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = v => (v * 100).toFixed(3) + "%";
+const money = n => Math.round(n).toLocaleString("ru-RU").replace(/[\u00a0\u202f]/g, " ");
+/* Katta kartochka uchun ixcham ko'rinish: 780 (ming) yoki 2,35 (mln) */
+const moneyShort = n => n >= 1e6
+  ? [(n / 1e6).toFixed(2).replace(".", ","), "Tushum, mln so'm"]
+  : [String(Math.round(n / 1000)), "Tushum, ming so'm"];
+function timer(sec){
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  const two = x => String(x).padStart(2, "0");
+  return h ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
+}
+function boxNo(post){ const m = String(post).match(/\d+/); return m ? `${m[0]}-BOKS` : String(post).toUpperCase(); }
+function prettyPlate(p){
+  if (!p) return "";
+  const rg = p.slice(0, 2), rest = p.slice(2);
+  if (/^[A-Z]\d{3}[A-Z]{2}$/.test(rest)) return `${rg} ${rest[0]} ${rest.slice(1,4)} ${rest.slice(4)}`;
+  if (/^\d{3}[A-Z]{3}$/.test(rest)) return `${rg} ${rest.slice(0,3)} ${rest.slice(3)}`;
+  return p;
+}
+function plateHtml(p){
+  if (!p) return "";
+  let rg = p.slice(0, 2), rest = p.slice(2);
+  if (/^[A-Z]\d{3}[A-Z]{2}$/.test(rest)) rest = `${rest[0]} ${rest.slice(1,4)} ${rest.slice(4)}`;
+  else if (/^\d{3}[A-Z]{3}$/.test(rest)) rest = `${rest.slice(0,3)} ${rest.slice(3)}`;
+  return `<div class="plate"><span class="rg">${esc(rg)}</span><span class="nm">${esc(rest)}</span>
+    <span class="uz"><span class="flag"></span><i>UZ</i></span></div>`;
+}
+
+let state = null, stateAt = 0, failCount = 0;
+const camImgs = {};
+
+async function api(path){
+  const r = await fetch(API + path, { headers: { "X-Init-Data": INIT }, cache: "no-store" });
+  if (r.status === 403) throw new Error("403");
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r;
+}
+function warn(text){
+  const w = document.getElementById("warn");
+  w.textContent = text || ""; w.classList.toggle("show", !!text);
+}
+
+function buildCams(){
+  const box = document.getElementById("cams");
+  const want = state.kameralar.join("|");
+  if (box.dataset.k === want) return;
+  box.dataset.k = want;
+  box.innerHTML = state.kameralar.map(c => `
+    <div class="cam" data-cam="${esc(c)}">
+      <div class="clock"><span class="dot"></span><span data-clock></span></div>
+      <img alt="" data-img>
+      <div class="ov" data-ov></div>
+    </div>`).join("");
+}
+
+function drawOverlay(){
+  if (!state) return;
+  const drift = (Date.now() - stateAt) / 1000;
+  document.querySelectorAll(".cam").forEach(el => {
+    const cam = el.dataset.cam;
+    const posts = state.postlar.filter(p => p.cam === cam);
+    el.querySelector("[data-ov]").innerHTML = posts.map(p => {
+      const [x, y, w, h] = p.roi;
+      const cls = !p.online ? "off" : p.band ? "busy" : "free";
+      const status = !p.online ? "OFLAYN" : p.band ? "YUVILMOQDA" : "BO'SH";
+      const vehicles = p.band ? p.qutilar.map(([x1, y1, x2, y2]) => {
+        const label = [p.id ? "#" + p.id : "", p.raqam || ""].filter(Boolean).join(" · ");
+        return `<div class="veh" style="left:${pct(x1)};top:${pct(y1)};width:${pct(x2-x1)};height:${pct(y2-y1)}">
+          ${label ? `<span>${esc(label)}</span>` : ""}</div>`;
+      }).join("") : "";
+      return `${vehicles}<div class="roi ${cls} ${y < 0.12 ? "top" : ""}" style="left:${pct(x)};top:${pct(y)};width:${pct(w)};height:${pct(h)}">
+        <div class="tag"><small>${esc(boxNo(p.post))}</small><b>${status}</b></div>
+        ${p.band ? `<div class="timer">${timer(p.soniya + drift)}</div>` : ""}
+      </div>`;
+    }).join("");
+    const clock = el.querySelector("[data-clock]");
+    if (clock) clock.textContent = state.vaqt;
+  });
+}
+
+function renderStats(){
+  const s = state;
+  document.getElementById("cToday").textContent = s.bugun;
+  document.getElementById("cFree").innerHTML = `${s.bosh}<small>/${s.jami_boks}</small>`;
+  const [mv, ml] = moneyShort(s.tushum);
+  document.getElementById("cMoney").textContent = mv;
+  document.getElementById("cMoneyL").textContent = ml;
+  document.getElementById("cAvg").innerHTML = s.ortacha_daqiqa ? `${s.ortacha_daqiqa}<small> daq</small>` : "–";
+  const jeep = s.royxat.filter(r => r.turi === "jeep").length;
+  document.getElementById("cJeep").textContent = jeep;
+  document.getElementById("cCar").textContent = s.royxat.length - jeep;
+
+  const plate = (s.postlar.find(p => p.band && p.raqam) || {}).raqam || (s.royxat.find(r => r.raqam) || {}).raqam;
+  document.getElementById("plateCard").style.display = plate ? "" : "none";
+  document.getElementById("plateBox").innerHTML = plateHtml(plate);
+
+  document.getElementById("listCount").textContent = s.bugun ? `${s.bugun} ta` : "";
+  const prices = s.narxlar || {};
+  document.getElementById("list").innerHTML = s.royxat.length ? s.royxat.map(r => {
+    const price = r.narx || prices[r.turi] || 0;
+    const type = r.turi === "jeep" ? "🚙 Jeep" : "🚗 Yengil";
+    return `<div class="it">
+      <div class="n">#${esc(r.id ?? "–")}</div>
+      <div class="m"><b>${esc(prettyPlate(r.raqam) || "Raqam o'qilmadi")}</b>
+        <div>${esc(boxNo(r.post))} · ${esc(r.kirdi)}–${esc(r.chiqdi)} · ${Math.round(r.duration_seconds / 60)} daq</div></div>
+      <div class="p">${money(price)}<div>${type}</div></div>
+    </div>`;
+  }).join("") : `<div class="empty">Bugun hali mashina yuvilmadi</div>`;
+}
+
+async function pollState(){
+  try {
+    const r = await api("/api/holat");
+    state = await r.json(); stateAt = Date.now(); failCount = 0;
+    document.getElementById("title").textContent = state.nomi || "GTA Avtomoyka";
+    buildCams(); renderStats(); drawOverlay(); warn("");
+  } catch (e) {
+    failCount++;
+    if (String(e.message) === "403") warn("Bu panelni ko'rishga ruxsatingiz yo'q. Panelni bot ichidagi «🎛 Moyka paneli» tugmasi orqali oching.");
+    else if (failCount >= 2) warn("Avtomoyka kompyuteri bilan aloqa yo'q. Kompyuter o'chiq yoki internet uzilgan bo'lishi mumkin. Botda «🎛 Moyka paneli» ni qayta bosib ko'ring.");
+  }
+}
+
+async function pollFrames(){
+  if (!state || document.hidden || view !== "panel") return;
+  for (const cam of state.kameralar) {
+    try {
+      const r = await api("/api/kadr.jpg?cam=" + encodeURIComponent(cam));
+      const url = URL.createObjectURL(await r.blob());
+      const img = document.querySelector(`.cam[data-cam="${CSS.escape(cam)}"] [data-img]`);
+      if (!img) { URL.revokeObjectURL(url); continue; }
+      const old = camImgs[cam];
+      img.onload = () => { if (old) URL.revokeObjectURL(old); };
+      img.src = url; camImgs[cam] = url;
+    } catch (e) { /* keyingi safar */ }
+  }
+}
+
+/* ---------------------------------------------------------------- ko'rinishlar */
+let view = "efir";
+let efirRendered = false;
+function show(v){
+  view = v;
+  document.getElementById("panelView").style.display = v === "panel" ? "" : "none";
+  document.getElementById("efirView").style.display = v === "efir" ? "" : "none";
+  document.querySelectorAll("#mainTabs button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  document.getElementById("logo").textContent = v === "panel" ? "🎛" : "📺";
+  if (v === "efir") {
+    document.getElementById("title").textContent = "Jonli efir";
+    if (!efirRendered) { renderEfir(); efirRendered = true; }
+  } else if (state) {
+    document.getElementById("title").textContent = state.nomi || "GTA Avtomoyka";
+  } else {
+    document.getElementById("title").textContent = "GTA Avtomoyka";
+  }
+  try { sessionStorage.setItem("view", v); } catch(e){}
+}
+
+if (HAS_API) {
+  document.getElementById("mainTabs").style.display = "";
+  document.querySelectorAll("#mainTabs button").forEach(b => b.onclick = () => { show(b.dataset.v); if (b.dataset.v === "panel") pollFrames(); });
+  let start = "panel";
+  try { start = sessionStorage.getItem("view") || "panel"; } catch(e){}
+  show(start);
+  if (!INIT) warn("Panel faqat Telegram bot ichida ishlaydi — botdagi «🎛 Moyka paneli» tugmasini bosing.");
+  pollState().then(pollFrames);
+  setInterval(pollState, 2000);
+  setInterval(pollFrames, 2500);
+  setInterval(drawOverlay, 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { pollState(); pollFrames(); } });
+} else {
+  show("efir");
+}
 </script>
 </body>
 </html>
