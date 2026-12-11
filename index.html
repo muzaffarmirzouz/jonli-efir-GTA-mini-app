@@ -142,7 +142,7 @@
       <h3>Bugungi mashinalar <span id="listCount"></span></h3>
       <div id="list"><div class="empty">Yuklanmoqda…</div></div>
     </div>
-    <footer id="pfoot">Ma'lumot har 2 soniyada yangilanadi</footer>
+    <footer id="pfoot">Jonli · kamera uzluksiz ko'rsatiladi</footer>
   </section>
 
   <!-- ====== Jonli efir (avvalgidek) ====== -->
@@ -354,19 +354,39 @@ async function pollState(){
   }
 }
 
-async function pollFrames(){
+/* Kamera: uzluksiz jonli video oqimi (MJPEG). Uzilsa 2 soniyada qayta ulanadi;
+   ketma-ket ulanmasa — vaqtincha rasm-rasm rejimi. */
+const streamErr = {};
+function startStream(el){
+  const cam = el.dataset.cam, img = el.querySelector("[data-img]");
+  if ((streamErr[cam] || 0) >= 3) { pollOne(cam, img); return; }
+  img.onerror = () => { streamErr[cam] = (streamErr[cam] || 0) + 1; setTimeout(() => startStream(el), 2000); };
+  img.onload = () => { streamErr[cam] = 0; };
+  img.src = `${API}/api/oqim?cam=${encodeURIComponent(cam)}&auth=${encodeURIComponent(INIT)}&t=${Date.now()}`;
+}
+async function pollOne(cam, img){
+  try {
+    const r = await api("/api/kadr.jpg?cam=" + encodeURIComponent(cam));
+    const url = URL.createObjectURL(await r.blob());
+    const old = camImgs[cam];
+    img.onload = () => { if (old) URL.revokeObjectURL(old); };
+    img.onerror = null;
+    img.src = url; camImgs[cam] = url;
+  } catch (e) { /* keyingi safar */ }
+}
+function pollFrames(){
   if (!state || document.hidden || view !== "panel") return;
-  for (const cam of state.kameralar) {
-    try {
-      const r = await api("/api/kadr.jpg?cam=" + encodeURIComponent(cam));
-      const url = URL.createObjectURL(await r.blob());
-      const img = document.querySelector(`.cam[data-cam="${CSS.escape(cam)}"] [data-img]`);
-      if (!img) { URL.revokeObjectURL(url); continue; }
-      const old = camImgs[cam];
-      img.onload = () => { if (old) URL.revokeObjectURL(old); };
-      img.src = url; camImgs[cam] = url;
-    } catch (e) { /* keyingi safar */ }
-  }
+  document.querySelectorAll(".cam").forEach(el => {
+    const img = el.querySelector("[data-img]");
+    if (!img.getAttribute("src") || (streamErr[el.dataset.cam] || 0) >= 3) startStream(el);
+  });
+}
+function stopStreams(){
+  document.querySelectorAll(".cam [data-img]").forEach(i => { i.onerror = null; i.removeAttribute("src"); });
+}
+function restartStreams(){
+  if (document.hidden || view !== "panel") return;
+  document.querySelectorAll(".cam").forEach(el => { streamErr[el.dataset.cam] = 0; startStream(el); });
 }
 
 /* ---------------------------------------------------------------- ko'rinishlar */
@@ -391,16 +411,22 @@ function show(v){
 
 if (HAS_API) {
   document.getElementById("mainTabs").style.display = "";
-  document.querySelectorAll("#mainTabs button").forEach(b => b.onclick = () => { show(b.dataset.v); if (b.dataset.v === "panel") pollFrames(); });
+  document.querySelectorAll("#mainTabs button").forEach(b => b.onclick = () => {
+    show(b.dataset.v);
+    if (b.dataset.v === "panel") restartStreams(); else stopStreams();
+  });
   let start = "panel";
   try { start = sessionStorage.getItem("view") || "panel"; } catch(e){}
   show(start);
   if (!INIT) warn("Panel faqat Telegram bot ichida ishlaydi — botdagi «🎛 Moyka paneli» tugmasini bosing.");
   pollState().then(pollFrames);
-  setInterval(pollState, 2000);
+  setInterval(pollState, 1500);
   setInterval(pollFrames, 2500);
+  setInterval(restartStreams, 9 * 60 * 1000);  // kompyuter oqimni 10 daqiqada yopadi
   setInterval(drawOverlay, 1000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { pollState(); pollFrames(); } });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopStreams(); else { pollState(); restartStreams(); }
+  });
 } else {
   show("efir");
 }
