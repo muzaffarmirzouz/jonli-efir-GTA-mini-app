@@ -226,7 +226,11 @@ function renderEfir(){
    (initData) bilan yuboriladi — kompyuter faqat ruxsat berilganlarga javob beradi. */
 const params = new URLSearchParams(location.search);
 const API = (params.get("api") || "").replace(/\/+$/, "");
-const HAS_API = /^https:\/\//.test(API);
+/* Doimiy manzil (Railway relay): kompyuter holatni o'zi yuboradi — tunnel shart emas.
+   Relay ishlamasa (masalan BOT_TOKEN o'rnatilmagan), tunnel (api=) zaxira sifatida ishlatiladi. */
+const RELAY = (params.get("relay") || "").replace(/\/+$/, "");
+let MODE = /^https:\/\//.test(RELAY) ? "relay" : "api";
+const HAS_API = /^https:\/\//.test(API) || MODE === "relay";
 const INIT = (tg && tg.initData) || "";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -262,8 +266,16 @@ function plateHtml(p){
 let state = null, stateAt = 0, failCount = 0;
 const camImgs = {};
 
+function relayPath(path){
+  if (path === "/api/holat") return "/api/panel";
+  const m = path.match(/^\/api\/kadr\.jpg\?cam=(.*)$/);
+  if (m) return "/api/kadr/" + m[1] + ".jpg";
+  return path;
+}
 async function api(path){
-  const r = await fetch(API + path, { headers: { "X-Init-Data": INIT }, cache: "no-store" });
+  const url = MODE === "relay" ? RELAY + relayPath(path) : API + path;
+  const r = await fetch(url, { headers: { "X-Init-Data": INIT }, cache: "no-store" });
+  if (MODE === "relay" && r.status === 503 && /^https:\/\//.test(API)) { MODE = "api"; return api(path); }
   if (r.status === 403) throw new Error("403");
   if (!r.ok) throw new Error("HTTP " + r.status);
   return r;
@@ -344,7 +356,13 @@ function renderStats(){
 async function pollState(){
   try {
     const r = await api("/api/holat");
-    state = await r.json(); stateAt = Date.now(); failCount = 0;
+    const data = await r.json();
+    if (MODE === "relay" && (data.yosh == null || data.yosh > 20)) {
+      // Railway ishlayapti, lekin kompyuterdan yangi ma'lumot kelmayapti.
+      state = data.posts ? data : state;
+      throw new Error("eski");
+    }
+    state = data; stateAt = Date.now(); failCount = 0;
     document.getElementById("title").textContent = state.nomi || "GTA Avtomoyka";
     buildCams(); renderStats(); drawOverlay(); warn("");
   } catch (e) {
@@ -362,7 +380,9 @@ function startStream(el){
   if ((streamErr[cam] || 0) >= 3) { pollOne(cam, img); return; }
   img.onerror = () => { streamErr[cam] = (streamErr[cam] || 0) + 1; setTimeout(() => startStream(el), 2000); };
   img.onload = () => { streamErr[cam] = 0; };
-  img.src = `${API}/api/oqim?cam=${encodeURIComponent(cam)}&auth=${encodeURIComponent(INIT)}&t=${Date.now()}`;
+  img.src = MODE === "relay"
+    ? `${RELAY}/api/oqim/${encodeURIComponent(cam)}?t=${Date.now()}`
+    : `${API}/api/oqim?cam=${encodeURIComponent(cam)}&auth=${encodeURIComponent(INIT)}&t=${Date.now()}`;
 }
 async function pollOne(cam, img){
   try {
