@@ -100,6 +100,33 @@
   .it .p{text-align:right;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
   .it .p div{font-size:11px;color:var(--muted);font-weight:600;margin-top:2px}
   .empty{padding:18px 14px;color:var(--muted);font-size:13px;text-align:center}
+  /* Sana bo'yicha hisobot */
+  .rep{margin-top:12px}
+  .rep .pick{display:flex;gap:8px;padding:12px 14px 0}
+  .rep .pick button{width:44px;height:44px;flex:none;border:0;border-radius:12px;background:var(--card2);color:var(--text);
+    box-shadow:inset 0 0 0 1px var(--line);font:700 18px/1 inherit;cursor:pointer}
+  .rep .pick button:disabled{opacity:.35}
+  .rep .pick label{position:relative;flex:1;height:44px;border-radius:12px;background:var(--card2);box-shadow:inset 0 0 0 1px var(--line);
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;cursor:pointer;overflow:hidden}
+  .rep .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+  .rep .pick input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+  .rep .pick label:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
+  .chips{display:flex;gap:6px;padding:10px 14px 12px}
+  .chips button{flex:1;border:0;border-radius:10px;padding:10px 4px;background:transparent;color:var(--muted);
+    box-shadow:inset 0 0 0 1px var(--line);font:600 13px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+  .chips button.on{background:var(--accent);color:#06121f;box-shadow:none}
+  .sum{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:end;padding:14px;border-top:1px solid var(--line)}
+  .sum .big{font-size:28px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+  .sum .big small{font-size:14px;color:var(--muted);font-weight:700}
+  .sum .r{text-align:right}
+  .sum .d{grid-column:1/-1;color:var(--muted);font-size:13px;line-height:1.45;margin-top:4px}
+  .day{display:grid;grid-template-columns:86px 1fr auto;gap:10px;align-items:center;width:100%;padding:11px 14px;border:0;
+    border-top:1px solid var(--line);background:transparent;color:var(--text);font:600 14px/1.2 inherit;font-family:inherit;text-align:left;cursor:pointer}
+  .day .bar{height:8px;border-radius:4px;background:var(--card2);overflow:hidden}
+  .day .bar i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+  .day .q{text-align:right;font-variant-numeric:tabular-nums}
+  .day .q div{font-size:12px;color:var(--muted);margin-top:2px}
+  #repList .it:first-child{border-top:1px solid var(--line)}
   .warn{display:none;margin-bottom:10px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.4;
     background:rgba(255,59,78,.12);border:1px solid rgba(255,59,78,.35);color:#ffb3bb}
   .warn.show{display:block}
@@ -141,6 +168,19 @@
     <div class="list">
       <h3>Bugungi mashinalar <span id="listCount"></span></h3>
       <div id="list"><div class="empty">Yuklanmoqda…</div></div>
+    </div>
+    <div class="list rep" id="rep">
+      <h3>📅 Sana bo'yicha hisobot</h3>
+      <div class="pick">
+        <button id="repPrev" aria-label="Oldingi kun">‹</button>
+        <label><span id="repLabel">Sanani tanlang</span><input type="date" id="repDate" aria-label="Sana"></label>
+        <button id="repNext" aria-label="Keyingi kun">›</button>
+      </div>
+      <div class="chips" id="repChips">
+        <button data-r="kecha">Kecha</button><button data-r="7">7 kun</button><button data-r="30">30 kun</button><button data-r="oy">Shu oy</button>
+      </div>
+      <div id="repSum"></div>
+      <div id="repList"></div>
     </div>
     <footer id="pfoot">Jonli · kamera uzluksiz ko'rsatiladi</footer>
   </section>
@@ -341,16 +381,7 @@ function renderStats(){
 
   document.getElementById("listCount").textContent = s.bugun ? `${s.bugun} ta` : "";
   const prices = s.narxlar || {};
-  document.getElementById("list").innerHTML = s.royxat.length ? s.royxat.map(r => {
-    const price = r.narx || prices[r.turi] || 0;
-    const type = r.turi === "jeep" ? "🚙 Jeep" : "🚗 Yengil";
-    return `<div class="it">
-      <div class="n">#${esc(r.id ?? "–")}</div>
-      <div class="m"><b>${esc(prettyPlate(r.raqam) || "Raqam o'qilmadi")}</b>
-        <div>${esc(boxNo(r.post))} · ${esc(r.kirdi)}–${esc(r.chiqdi)} · ${Math.round(r.duration_seconds / 60)} daq</div></div>
-      <div class="p">${money(price)}<div>${type}</div></div>
-    </div>`;
-  }).join("") : `<div class="empty">Bugun hali mashina yuvilmadi</div>`;
+  document.getElementById("list").innerHTML = s.royxat.length ? s.royxat.map(r => carRow(r, prices)).join("") : `<div class="empty">Bugun hali mashina yuvilmadi</div>`;
 }
 
 async function pollState(){
@@ -370,6 +401,88 @@ async function pollState(){
     if (String(e.message) === "403") warn("Bu panelni ko'rishga ruxsatingiz yo'q. Panelni bot ichidagi «🎛 Moyka paneli» tugmasi orqali oching.");
     else if (failCount >= 2) warn("Avtomoyka kompyuteri bilan aloqa yo'q. Kompyuter o'chiq yoki internet uzilgan bo'lishi mumkin. Botda «🎛 Moyka paneli» ni qayta bosib ko'ring.");
   }
+}
+
+/* ------------------------------------------------- Sana bo'yicha hisobot
+   Faqat bosilganda so'raladi (kunlar jami — bir necha KB), panelni sekinlashtirmaydi. */
+const OYLAR = ["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"];
+const HAFTA = ["yakshanba","dushanba","seshanba","chorshanba","payshanba","juma","shanba"];
+let rep = { kunlar: null, at: 0, tur: "kun", sana: "", seq: 0 };
+const isoAdd = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const bugunIso = () => (state && state.sana) || new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+const kunNomi = iso => { const [, m, d] = iso.split("-").map(Number); return `${d}-${OYLAR[m - 1]}`; };
+const haftaKuni = iso => HAFTA[new Date(iso + "T12:00:00Z").getUTCDay()];
+
+function carRow(r, prices){
+  const price = r.narx || (prices || {})[r.turi] || 0;
+  return `<div class="it">
+      <div class="n">#${esc(r.id ?? "–")}</div>
+      <div class="m"><b>${esc(prettyPlate(r.raqam) || "Raqam o'qilmadi")}</b>
+        <div>${esc(boxNo(r.post))} · ${esc(r.kirdi)}–${esc(r.chiqdi)} · ${Math.round(r.duration_seconds / 60)} daq</div></div>
+      <div class="p">${money(price)}<div>${r.turi === "jeep" ? "🚙 Jeep" : "🚗 Yengil"}</div></div>
+    </div>`;
+}
+function sumHtml(nom, soni, tushum, yengil, jeep, izoh){
+  return `<div class="sum"><div class="big">${soni} <small>ta mashina</small></div>
+    <div class="big r">${money(tushum)} <small>so'm</small></div>
+    <div class="d">${esc(nom)} · 🚗 ${yengil} yengil · 🚙 ${jeep} jeep${izoh ? " · " + esc(izoh) : ""}</div></div>`;
+}
+async function repKunlar(){
+  if (rep.kunlar && Date.now() - rep.at < 30000) return rep.kunlar;
+  const data = await (await api("/api/tarix")).json();
+  rep.kunlar = data.kunlar || []; rep.at = Date.now();
+  return rep.kunlar;
+}
+async function repShow(tur, sana){
+  const seq = ++rep.seq, bugun = bugunIso(), $ = id => document.getElementById(id);
+  if (tur === "kecha") { tur = "kun"; sana = isoAdd(bugun, -1); }
+  if (tur === "kun" && sana > bugun) sana = bugun;
+  rep.tur = tur; if (tur === "kun") rep.sana = sana;
+  $("repDate").max = bugun; if (rep.sana) $("repDate").value = rep.sana;
+  $("repNext").disabled = tur === "kun" && sana >= bugun;
+  document.querySelectorAll("#repChips button").forEach(b => b.classList.toggle("on",
+    b.dataset.r === tur || (b.dataset.r === "kecha" && tur === "kun" && sana === isoAdd(bugun, -1))));
+  try {
+    const kunlar = await repKunlar();
+    if (seq !== rep.seq) return;
+    if (tur === "kun") {
+      $("repLabel").textContent = `${kunNomi(sana)}, ${haftaKuni(sana)}`;
+      const k = kunlar.find(x => x.sana === sana);
+      if (!k) { $("repSum").innerHTML = `<div class="empty">${kunNomi(sana)} kuni yozuv yo'q</div>`; $("repList").innerHTML = ""; return; }
+      $("repSum").innerHTML = sumHtml(sana === bugun ? "Bugun" : kunNomi(sana), k.soni, k.tushum, k.yengil, k.jeep,
+        k.ortacha_daqiqa ? `o'rtacha ${k.ortacha_daqiqa} daqiqa` : "");
+      const d = await (await api("/api/tarix?kun=" + sana)).json();
+      if (seq !== rep.seq) return;
+      $("repList").innerHTML = (d.royxat || []).map(r => carRow(r, state && state.narxlar)).join("");
+      return;
+    }
+    const boshi = tur === "oy" ? bugun.slice(0, 8) + "01" : isoAdd(bugun, 1 - Number(tur));
+    $("repLabel").textContent = `${kunNomi(boshi)} – ${kunNomi(bugun)}`;
+    const k = kunlar.filter(x => x.sana >= boshi && x.sana <= bugun);
+    if (!k.length) { $("repSum").innerHTML = `<div class="empty">Bu oraliqda yozuv yo'q</div>`; $("repList").innerHTML = ""; return; }
+    const S = f => k.reduce((a, x) => a + x[f], 0), eng = Math.max(...k.map(x => x.tushum), 1);
+    $("repSum").innerHTML = sumHtml(`${k.length} ish kuni`, S("soni"), S("tushum"), S("yengil"), S("jeep"),
+      `kuniga o'rtacha ${(S("soni") / k.length).toFixed(1).replace(".", ",")} ta`);
+    $("repList").innerHTML = [...k].reverse().map(x => `<button class="day" data-kun="${x.sana}">
+      <span>${kunNomi(x.sana)}</span><span class="bar"><i style="width:${(100 * x.tushum / eng).toFixed(1)}%"></i></span>
+      <span class="q">${x.soni} ta<div>${money(x.tushum)}</div></span></button>`).join("");
+    document.querySelectorAll("#repList .day").forEach(b => b.onclick = () => {
+      repShow("kun", b.dataset.kun);
+      document.getElementById("rep").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  } catch (e) {
+    if (seq !== rep.seq) return;
+    $("repList").innerHTML = "";
+    $("repSum").innerHTML = `<div class="empty">Hisobot yuklanmadi. Birozdan keyin qayta bosing.</div>`;
+  }
+}
+function repInit(){
+  const inp = document.getElementById("repDate");
+  inp.onchange = () => { if (inp.value) repShow("kun", inp.value); };
+  inp.onclick = () => { try { inp.showPicker(); } catch (e) {} };
+  document.getElementById("repPrev").onclick = () => repShow("kun", isoAdd(rep.tur === "kun" && rep.sana ? rep.sana : bugunIso(), -1));
+  document.getElementById("repNext").onclick = () => repShow("kun", isoAdd(rep.sana || bugunIso(), 1));
+  document.querySelectorAll("#repChips button").forEach(b => b.onclick = () => repShow(b.dataset.r));
 }
 
 /* Kamera: uzluksiz jonli video oqimi (MJPEG). Uzilsa 2 soniyada qayta ulanadi;
@@ -439,7 +552,8 @@ if (HAS_API) {
   try { start = sessionStorage.getItem("view") || "panel"; } catch(e){}
   show(start);
   if (!INIT) warn("Panel faqat Telegram bot ichida ishlaydi — botdagi «🎛 Moyka paneli» tugmasini bosing.");
-  pollState().then(pollFrames);
+  repInit();
+  pollState().then(() => { pollFrames(); repShow("kecha"); });
   setInterval(pollState, 1500);
   setInterval(pollFrames, 2500);
   setInterval(restartStreams, 9 * 60 * 1000);  // kompyuter oqimni 10 daqiqada yopadi
